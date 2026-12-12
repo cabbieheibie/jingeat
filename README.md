@@ -1,4 +1,4 @@
-# JingEat v1.0.0
+# JingEat v1.2.0
 
 個人減脂飲食管理 PWA。資料只存在手機本機（IndexedDB），不連網、不呼叫任何 API。
 

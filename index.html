@@ -138,17 +138,22 @@ svg.chart{width:100%;height:auto;display:block}
 <div id="sheets"></div>
 <script>
 /* ===== 種子食物資料（每 100 g / 100 ml） ===== */
-const SEED_VERSION = 1;
+const SEED_VERSION = 4;
 const S_ = (state, kcal, protein, fat, carb, fiber) => ({ state, kcal, protein, carb, fat, fiber: fiber === undefined ? null : fiber });
-const F_ = (id, name, category, basis, states, sourceTag, note) => ({
+const F_ = (id, name, category, basis, states, sourceTag, note, piece) => ({
   id, name, category, basis, states, sourceTag, note: note || '', isCustom: false, isActive: true,
-  createdAt: 0, updatedAt: 0
+  createdAt: 0, updatedAt: 0, ...(piece ? { piece } : {})
 });
 const SEED_FOODS = [
   // 蛋白質
   F_('f_chicken', '雞胸肉（去皮）', 'protein', 'g', [S_('raw', 117, 23.3, 1.9, 0.6)], 'database', '請秤生重'),
-  F_('f_egg', '雞蛋（去殼）', 'protein', 'g', [S_('raw', 135, 12.7, 8.9, 1.6, 0)], 'database', '資料為去殼重量，一顆可食部約 53 g'),
+  F_('f_egg', '雞蛋（去殼）', 'protein', 'g', [S_('raw', 135, 12.7, 8.9, 1.6, 0)], 'database', '衛福部「雞蛋平均值」，去殼重量；每顆可食部約 53.5 g，可用「顆」輸入', { name: '顆', g: 53.5 }),
+  F_('f_teaegg', '茶葉蛋（市售，去殼）', 'protein', 'g', [S_('ready', 147, 13.5, 8.7, 3.5, undefined)], 'database', '衛福部「茶葉蛋（市售）」：熟、去殼；每顆可食部 50 g，可用「顆」輸入', { name: '顆', g: 50 }),
+  F_('f_pork_meihua', '豬梅花肉', 'protein', 'g', [S_('raw', 207, 18.9, 14, 0, 0)], 'database', '請秤生重。衛福部「豬上肩肉」（梅花）：生、去皮'),
+  F_('f_chicken_leg', '雞腿排（帶皮）', 'protein', 'g', [S_('raw', 157, 18.5, 8.7, 0, 0)], 'database', '請秤生重（帶皮、去骨），調味不計。衛福部「清腿平均值」；若只算肉雞，原表為 173 kcal / 蛋白 16.6 / 脂肪 11.3'),
   F_('f_wagyu', '和牛火鍋肉片', 'protein', 'g', [S_('raw', 250, 19.1, 18.7, 0)], 'estimate', '估算：衛福部牛肉火鍋片平均值，和牛通常更肥，脂肪可能被低估'),
+  F_('f_pork_mince', '豬絞肉', 'protein', 'g', [S_('raw', 212, 18.7, 14.6, 0)], 'database', '衛福部豬絞肉平均值（瘦肉率 70%、90% 兩筆平均），實際肥瘦比不同會有差異；請秤生重'),
+  F_('f_pork_loin', '豬里肌（大里肌）', 'protein', 'g', [S_('raw', 212, 19.2, 14.4, 0)], 'database', '衛福部「豬大里肌」（俗名里肌肉、背脊肉）；小里肌（腰內肉）較瘦，不在此項；請秤生重'),
   F_('f_tofu_soft', '嫩豆腐', 'protein', 'g', [S_('ready', 46.0, 4.8, 2.0, 2.2)], 'package', '包裝標示（每 100 g）'),
   F_('f_tofu_firm', '板豆腐', 'protein', 'g', [S_('ready', 85.1, 9.1, 3.9, 3.4)], 'package', '包裝標示（每 100 g）'),
   F_('f_soyprotein', '大豆蛋白粉', 'protein', 'g', [S_('dry', 355, 75.5, 2.5, 8.5, 2.6)], 'package', '日文標示每 20 g 換算為每 100 g'),
@@ -169,12 +174,17 @@ const SEED_FOODS = [
   F_('f_cabbage', '高麗菜', 'veg', 'g', [S_('raw', 24, 1.4, 0.2, 4.9, 1.3)], 'database'),
   F_('f_bokchoy', '青江菜', 'veg', 'g', [S_('raw', 18, 1.7, 0.1, 3.4, 1.6)], 'database'),
   F_('f_cauli', '花椰菜（白）', 'veg', 'g', [S_('raw', 23, 1.8, 0.1, 4.5, 2.0)], 'database'),
+  F_('f_broccoli', '綠花椰菜（青花菜）', 'veg', 'g', [S_('raw', 38, 3.4, 0.4, 6.5, 2.8)], 'database', '請秤生重。衛福部「青花菜（2021 年取樣）」：生、已去粗梗，秤去掉粗梗後的重量'),
   F_('f_oystercab', '蚵白菜', 'veg', 'g', [S_('raw', 13, 1.6, 0.5, 1.1, 1.4)], 'database'),
   F_('f_tonghao', '茼蒿', 'veg', 'g', [S_('raw', 16, 1.7, 0.3, 2.2, 1.6)], 'database'),
   F_('f_youcai', '油菜', 'veg', 'g', [S_('raw', 12, 1.4, 0.2, 1.6, 1.6)], 'database'),
   F_('f_sprout', '豆芽菜（綠豆芽）', 'veg', 'g', [S_('raw', 24, 2.3, 0.2, 4.1, 1.3)], 'database'),
   F_('f_xbc', '小白菜', 'veg', 'g', [S_('raw', 13, 1.1, 0.2, 2.2, 1.2)], 'database'),
   F_('f_spinach', '菠菜', 'veg', 'g', [S_('raw', 18, 2.2, 0.3, 2.4, 1.9)], 'database'),
+  F_('f_waterspinach', '空心菜', 'veg', 'g', [S_('raw', 22, 2.0, 0.3, 3.5, 2.9)], 'database', '衛福部「土植蕹菜」（俗名空心菜）'),
+  F_('f_eggplant', '茄子（長茄）', 'veg', 'g', [S_('raw', 25, 1.2, 0.2, 5.3, 2.7)], 'database', '衛福部「長茄子」，去蒂'),
+  F_('f_onion', '洋蔥（黃）', 'veg', 'g', [S_('raw', 42, 1.0, 0.2, 9.5, 1.4)], 'database', '衛福部「黃洋蔥」，去頭部及外皮'),
+  F_('f_zucchini', '櫛瓜（綠）', 'veg', 'g', [S_('raw', 13, 2.2, 0.0, 1.8, 0.9)], 'database', '衛福部「綠櫛瓜」，去頭尾；資料只有 1 個樣本'),
   // 菇類
   F_('f_enoki', '金針菇', 'mushroom', 'g', [S_('raw', 37, 2.6, 0.3, 7.2, 2.3)], 'database'),
   F_('f_shiitake', '香菇', 'mushroom', 'g', [S_('raw', 39, 3.0, 0.1, 7.6, 3.8)], 'database'),
@@ -205,7 +215,7 @@ const DEFAULT_PROFILE = {
 };
 
 /* ===== 本機儲存（IndexedDB）與記憶體狀態 ===== */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.2.0';
 const DB_NAME = 'jingeat', DB_VER = 1;
 let _db = null, DBOK = false;
 const S = { profile: null, foods: [], templates: [], logs: [], weights: [], settings: {} };
@@ -247,6 +257,27 @@ const dbClear = store => DBOK ? tx(store, 'readwrite', t => t.objectStore(store)
 
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+/* 種子食物若新增了「顆」單位，補到使用者已經存在的同一個食物上（不覆蓋已經有的設定） */
+async function patchSeedPieces(now) {
+  const patched = [];
+  const FIX = ['f_egg', 'f_teaegg', 'f_pork_meihua', 'f_chicken_leg', 'f_broccoli'];   // v1.1.0 的暫定值，改成衛福部原表
+  for (const id of FIX) {
+    const sf = SEED_FOODS.find(x => x.id === id), ef = S.foods.find(x => x.id === id);
+    if (!sf || !ef || ef.isCustom) continue;
+    const untouched = ef.id === 'f_egg' ? (ef.piece && ef.piece.g === 53) : (ef.updatedAt === ef.createdAt);
+    if (!untouched) continue;
+    if (id !== 'f_egg') { ef.states = JSON.parse(JSON.stringify(sf.states)); ef.sourceTag = sf.sourceTag; ef.note = sf.note; }
+    else ef.note = sf.note;
+    if (sf.piece) ef.piece = { ...sf.piece };
+    ef.updatedAt = ef.createdAt; patched.push(ef);
+  }
+  for (const sf of SEED_FOODS) {
+    if (!sf.piece) continue;
+    const ef = S.foods.find(x => x.id === sf.id);
+    if (ef && !ef.piece) { ef.piece = { ...sf.piece }; ef.updatedAt = now; patched.push(ef); }
+  }
+  if (patched.length) await dbPutMany('foods', patched);
+}
 async function loadAll() {
   try { await openDB(); DBOK = true; } catch (e) { DBOK = false; }
   if (DBOK) {
@@ -264,6 +295,7 @@ async function loadAll() {
     const have = new Set(S.foods.map(f => f.id));
     const add = SEED_FOODS.filter(f => !have.has(f.id)).map(f => ({ ...f, createdAt: now, updatedAt: now }));
     if (add.length) { S.foods.push(...add); await dbPutMany('foods', add); }
+    await patchSeedPieces(now);
   }
   if (firstRun) {
     const tp = SEED_TEMPLATES.map(t => ({ ...t, createdAt: now, updatedAt: now }));
@@ -337,6 +369,7 @@ async function restoreBackup(o) {
   const have = new Set(S.foods.map(f => f.id)), now = Date.now();
   const add = SEED_FOODS.filter(f => !have.has(f.id)).map(f => ({ ...f, createdAt: now, updatedAt: now }));
   if (add.length) { S.foods.push(...add); await dbPutMany('foods', add); }
+  await patchSeedPieces(now);
 }
 async function wipeAll() {
   for (const s of ['profile', 'foods', 'templates', 'logs', 'weights', 'settings']) await dbClear(s);
@@ -372,6 +405,11 @@ const clean = x => x == null ? null : Number(Number(x).toFixed(4));
 const foodById = id => S.foods.find(f => f.id === id);
 const activeFoods = () => S.foods.filter(f => f.isActive !== false);
 const unitOf = f => f.basis === 'ml' ? 'ml' : 'g';
+const pieceOf = f => (f && f.piece && f.piece.g > 0) ? f.piece : null;   // 例如雞蛋：{ name: '顆', g: 53 }
+const rnd = (x, d) => Math.round(x * Math.pow(10, d)) / Math.pow(10, d);
+const fmtQty = n => num(n, n % 1 ? 1 : 0);
+/* 記錄一律用公克計算；有輸入「顆」的另外存 pieces，只用來顯示 */
+const amtTxt = l => l.pieces ? fmtQty(l.pieces) + ' 顆（' + fmtQty(l.amount) + ' g）' : fmtQty(l.amount) + ' ' + l.unit;
 const stateOf = (f, key) => f.states.find(s => s.state === key) || f.states[0];
 
 /* 單項換算：每 100 的值 ÷ 100 × 實際重量 */
@@ -382,7 +420,7 @@ function calc(food, stateKey, amount) {
     fiber: st.fiber == null ? null : clean(st.fiber * m)
   };
 }
-function makeLog({ date, meal, food, state, amount, source = 'manual', templateId }) {
+function makeLog({ date, meal, food, state, amount, source = 'manual', templateId, pieces }) {
   const st = stateOf(food, state).state;
   const now = Date.now();
   const l = {
@@ -391,6 +429,7 @@ function makeLog({ date, meal, food, state, amount, source = 'manual', templateI
     source, createdAt: now, updatedAt: now
   };
   if (templateId) l.templateId = templateId;
+  if (pieces > 0 && pieceOf(food)) l.pieces = Number(pieces);
   return l;
 }
 function sumSnaps(list) {
@@ -442,7 +481,9 @@ const UNIT_RE = '公克|克|g|G|毫升|ml|ML|cc|CC';
 const ALIASES = {
   '雞胸': '雞胸肉', '雞肉': '雞胸肉', '蛋': '雞蛋', '水煮蛋': '雞蛋', '白米飯': '白飯', '米飯': '白飯', '飯': '白飯',
   '牛肉': '和牛', '牛肉片': '和牛', '火鍋肉片': '和牛', '蛋白粉': '大豆蛋白粉', '番薯': '地瓜', '甘藷': '地瓜',
-  '玉米': '玉米粒', '燕麥片': '燕麥', '奇亞': '奇亞籽', '十穀飯': '十穀米飯', '十穀米': '十穀米飯'
+  '玉米': '玉米粒', '燕麥片': '燕麥', '奇亞': '奇亞籽', '十穀飯': '十穀米飯', '十穀米': '十穀米飯',
+  '雞腿': '雞腿排', '雞腿肉': '雞腿排', '梅花': '豬梅花肉', '梅花肉': '豬梅花肉', '豬梅花': '豬梅花肉',
+  '青花菜': '綠花椰菜', '西蘭花': '綠花椰菜', '西兰花': '綠花椰菜', '綠花菜': '綠花椰菜'
 };
 const normS = s => s.replace(/[\s　（）()｜|·]/g, '').toLowerCase();
 const coreName = f => normS(f.name.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, ''));
@@ -475,8 +516,13 @@ function parseOne(raw) {
   row.unit = (u === 'ml' || u === '毫升' || u === 'cc') ? 'ml' : (u ? 'g' : null);
   let name = (m[1] + ' ' + m[4]).replace(/\s+/g, ' ').trim();
   if (!u && /^(顆|個|片|盒|包|份|碗|條|根|杯|匙)/.test(m[4])) {
-    row.status = 'noamount'; row.name = name; row.amount = null;
-    row.note = '這裡只吃實際重量，不用「' + m[4].charAt(0) + '」，請改成 g 或 ml'; return row;
+    if (/^(顆|個)/.test(m[4])) {   // 「顆」只有設定過每顆重量的食物（雞蛋、茶葉蛋）能用，等找到食物再換算
+      row.pieces = row.amount; row.amount = null; row.unit = null;
+      name = (m[1] + ' ' + m[4].slice(1)).replace(/\s+/g, ' ').trim();
+    } else {
+      row.status = 'noamount'; row.name = name; row.amount = null;
+      row.note = '這裡只吃實際重量，不用「' + m[4].charAt(0) + '」，請改成 g 或 ml'; return row;
+    }
   }
   let found = findFoods(name, true), st = null;
   if (!found.length) {
@@ -500,11 +546,17 @@ function parseOne(raw) {
 function applyFoodToRow(row, food, wantState) {
   row.food = food; row.candidates = []; row.status = 'ok';
   const notes = [];
+  if (row.pieces) {
+    const pc = pieceOf(food);
+    if (pc) { row.amount = rnd(row.pieces * pc.g, 1); row.unit = 'g'; }
+    else { notes.push('「' + food.name + '」沒有「顆」的換算，請直接輸入重量（g）'); row.pieces = null; row.amount = null; }
+  }
   if (wantState && food.states.some(s => s.state === wantState)) row.state = wantState;
   else { row.state = food.states[0].state; if (wantState) notes.push('這個食物沒有' + STATE_NAME[wantState] + '資料，改用' + STATE_NAME[row.state]); }
   const fu = unitOf(food);
   if (row.unit && row.unit !== fu) notes.push('此食物以 ' + fu + ' 計，已改用 ' + fu);
   row.unit = fu;
+  if (row.pieces && row.amount) notes.push(fmtQty(row.pieces) + ' 顆 × ' + fmtQty(pieceOf(food).g) + ' g ＝ ' + fmtQty(row.amount) + ' g');
   if (row.note && row.note.startsWith('使用目前')) notes.unshift(row.note);
   row.note = notes.join('；');
   if (notes.length && !row.note.startsWith('使用目前')) row.status = 'warn';
@@ -737,7 +789,7 @@ function summaryCard(date) {
 function logRow(l) {
   const f = foodById(l.foodId), est = f && f.sourceTag === 'estimate' ? ' <span class="tag est">估算</span>' : '';
   return `<div class="row" data-act="editLog" data-id="${esc(l.id)}"><div class="grow"><div class="t">${esc(l.foodName)}${est}</div>
-    <div class="s">${num(l.amount, l.amount % 1 ? 1 : 0)} ${l.unit} · ${stateTxt(l.state)} · 蛋白 ${num(l.snapshot.protein)} · 碳水 ${num(l.snapshot.carb)} · 脂肪 ${num(l.snapshot.fat)}</div></div>
+    <div class="s">${amtTxt(l)} · ${stateTxt(l.state)} · 蛋白 ${num(l.snapshot.protein)} · 碳水 ${num(l.snapshot.carb)} · 脂肪 ${num(l.snapshot.fat)}</div></div>
     <div class="v">${kc(l.snapshot.kcal)}<span class="small muted"> kcal</span></div></div>`;
 }
 function mealCard(date, m) {
@@ -802,9 +854,9 @@ function openAddFlow(meal) {
     onText: () => openTextInput(meal),
     onPick: f => openAmount({
       food: f, title: f.name.replace(/^豆漿｜/, '豆漿 '),
-      onDone: async (state, amt) => {
-        await saveLogs([makeLog({ date: V.date, meal, food: f, state, amount: amt })]);
-        render(); toast('已加入 ' + f.name.replace(/^豆漿｜/, '豆漿 ') + ' ' + amt + unitOf(f));
+      onDone: async (state, amt, pcs) => {
+        await saveLogs([makeLog({ date: V.date, meal, food: f, state, amount: amt, pieces: pcs })]);
+        render(); toast('已加入 ' + f.name.replace(/^豆漿｜/, '豆漿 ') + ' ' + (pcs ? fmtQty(pcs) + ' 顆' : amt + unitOf(f)));
       }
     })
   });
@@ -812,34 +864,48 @@ function openAddFlow(meal) {
 
 /* ===== 輸入重量 ===== */
 function openAmount(o) {
-  const f = o.food;
-  const ctx = { state: o.state || f.states[0].state, amount: o.amount != null ? String(o.amount) : '' };
+  const f = o.food, pc = pieceOf(f);
+  const ctx = { state: o.state || f.states[0].state, amount: o.amount != null ? String(o.amount) : '', mode: 'g' };
+  if (pc && o.pieces > 0) { ctx.mode = 'pc'; ctx.amount = String(o.pieces); }
   openSheet(ctx, '');
+  const gramsOf = () => { const a = parseNum(ctx.amount); return ctx.mode === 'pc' && pc ? rnd(a * pc.g, 2) : a; };
   const upd = () => {
-    const a = parseNum(ctx.amount), ok = a > 0 && a <= 5000;
-    const c = ok ? calc(f, ctx.state, a) : null;
+    const g = gramsOf(), ok = g > 0 && g <= 5000;
+    const c = ok ? calc(f, ctx.state, g) : null;
     $('[data-pv]', ctx.el).innerHTML = pvHTML(c) + (c && c.fiber != null ? `<div class="muted small center" style="margin-top:6px">纖維 ${num(c.fiber)} g</div>` : '');
+    const eq = $('[data-eq]', ctx.el);
+    if (eq) eq.textContent = ctx.mode === 'pc' && ok ? '＝ ' + fmtQty(g) + ' g' : '';
     $('[data-ok]', ctx.el).disabled = !ok;
   };
   const draw = () => {
     const st = stateOf(f, ctx.state), u = unitOf(f);
+    const seg = pc ? `<div class="seg"><button data-act="pmode" data-m="g" class="${ctx.mode === 'g' ? 'on' : ''}">重量（${u}）</button><button data-act="pmode" data-m="pc" class="${ctx.mode === 'pc' ? 'on' : ''}">${esc(pc.name)}（每${esc(pc.name)} ${fmtQty(pc.g)} g）</button></div>` : '';
     ctx.el.innerHTML = `<div class="hd"><button class="l" data-act="close">取消</button><h2>${esc(o.title || '輸入重量')}</h2><span class="r"></span></div>
       <div class="bd"><div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(f.name)}</h2>${srcTag(f)}</div>
         <div class="muted small" style="margin-top:4px">${per100Line(f, ctx.state)}${st.fiber != null ? ' · 纖維 ' + num(st.fiber) : ''}</div>
         ${f.note ? `<div class="${f.sourceTag === 'estimate' ? 'warnbox' : 'muted small'}" style="margin-top:8px">${esc(f.note)}</div>` : ''}</div>
       <div class="card"><div class="field"><label>${f.states.length > 1 ? '狀態（點一下切換）' : '狀態'}</label><div class="chips">${stateChips(f, ctx.state)}</div></div>
-        <label class="small muted" style="display:block;margin-bottom:4px">實際重量（${u}）</label>
+        ${seg}
+        <label class="small muted" style="display:block;margin-bottom:4px">${ctx.mode === 'pc' ? '數量（' + esc(pc.name) + '）' : '實際重量（' + u + '）'}</label>
         <input class="input amt" data-in="amt" inputmode="decimal" placeholder="0" value="${esc(ctx.amount)}" autocomplete="off">
+        <div class="muted small center" data-eq style="margin-top:6px"></div>
       </div><div class="card"><div data-pv></div></div></div>
       <div class="ft"><button class="btn block" data-act="ok" data-ok>${esc(o.ok || '加入')}</button></div>`;
     upd();
   };
   ctx.ins.amt = el => { ctx.amount = el.value; upd(); };
   ctx.acts.st = el => { ctx.state = el.dataset.s; draw(); };
-  ctx.acts.ok = () => {
+  ctx.acts.pmode = el => {
+    const m = el.dataset.m; if (!pc || m === ctx.mode) return;
     const a = parseNum(ctx.amount);
-    if (!(a > 0 && a <= 5000)) return toast('請輸入重量（0–5000）');
-    closeSheet(ctx); o.onDone(ctx.state, a);
+    if (a > 0) ctx.amount = String(m === 'pc' ? rnd(a / pc.g, 2) : rnd(a * pc.g, 1));
+    ctx.mode = m; draw();
+  };
+  ctx.acts.ok = () => {
+    const g = gramsOf();
+    if (!(g > 0 && g <= 5000)) return toast(ctx.mode === 'pc' ? '請輸入數量' : '請輸入重量（0–5000）');
+    const pcs = ctx.mode === 'pc' ? parseNum(ctx.amount) : null;
+    closeSheet(ctx); o.onDone(ctx.state, g, pcs);
   };
   draw();
   setTimeout(() => { const i = $('.amt', ctx.el); if (i && !ctx.amount) i.focus(); }, 80);
@@ -854,7 +920,7 @@ function openTextInput(meal) {
     if (ctx.mode === 'input') {
       ctx.el.innerHTML = `<div class="hd"><button class="l" data-act="close">取消</button><h2>文字輸入 · ${MEAL_NAME[ctx.meal]}</h2><span class="r"></span></div>
         <div class="bd"><div class="card"><textarea class="input" data-in="txt" placeholder="雞胸肉150g、地瓜100g、高麗菜200g" autocomplete="off">${esc(ctx.text)}</textarea>
-        <div class="muted small" style="margin-top:8px">用頓號、逗號或換行分開。只吃實際重量（g／ml），「一顆」「一碗」不收。生熟可寫在旁邊，例如「雞胸肉 熟 100g」。解析完會先給你確認，不會偷偷加進去。</div></div></div>
+        <div class="muted small" style="margin-top:8px">用頓號、逗號或換行分開。只吃實際重量（g／ml）；雞蛋、茶葉蛋可以寫「2顆」，「一碗」「一盒」不收。生熟可寫在旁邊，例如「雞胸肉 熟 100g」。解析完會先給你確認，不會偷偷加進去。</div></div></div>
         <div class="ft"><button class="btn block" data-act="parse" ${ctx.text.trim() ? '' : 'disabled'} data-parse>解析</button></div>`;
       return;
     }
@@ -895,7 +961,7 @@ function openTextInput(meal) {
   };
   ctx.ins.ramt = el => {
     const i = +el.dataset.i, r = ctx.rows[i], a = parseNum(el.value);
-    r.amount = a > 0 ? a : null;
+    r.amount = a > 0 ? a : null; r.pieces = null;   // 手動改重量就不再算「顆」
     const sp = $(`[data-rpv="${i}"]`, ctx.el);
     if (sp && r.food) { const c = r.amount ? calc(r.food, r.state, r.amount) : null; sp.textContent = c ? kc(c.kcal) + ' kcal · 蛋白 ' + num(c.protein) + ' · 碳水 ' + num(c.carb) + ' · 脂肪 ' + num(c.fat) : ''; }
     refreshFooter();
@@ -903,7 +969,7 @@ function openTextInput(meal) {
   ctx.acts.commit = async () => {
     if (!allOk()) return;
     const base = Date.now();
-    const logs = ctx.rows.map((r, i) => { const l = makeLog({ date: V.date, meal: ctx.meal, food: r.food, state: r.state, amount: r.amount, source: 'text' }); l.createdAt = base + i; return l; });
+    const logs = ctx.rows.map((r, i) => { const l = makeLog({ date: V.date, meal: ctx.meal, food: r.food, state: r.state, amount: r.amount, source: 'text', pieces: r.pieces }); l.createdAt = base + i; return l; });
     await saveLogs(logs); closeSheet(ctx); toast('已加入 ' + logs.length + ' 項到「' + MEAL_NAME[ctx.meal] + '」');
   };
   draw();
@@ -912,24 +978,31 @@ function openTextInput(meal) {
 /* ===== 編輯 / 刪除一筆記錄 ===== */
 function openEditLog(id) {
   const log = S.logs.find(l => l.id === id); if (!log) return;
-  const f = foodById(log.foodId);
-  const ctx = { state: log.state, amount: String(log.amount), meal: log.meal };
+  const f = foodById(log.foodId), pc = pieceOf(f);
+  const usePc = !!(pc && log.pieces);
+  const ctx = { state: log.state, amount: usePc ? String(log.pieces) : String(log.amount), meal: log.meal, mode: usePc ? 'pc' : 'g' };
   openSheet(ctx, '');
+  const gramsOf = () => { const a0 = parseNum(ctx.amount); return ctx.mode === 'pc' && pc ? rnd(a0 * pc.g, 2) : a0; };
   const upd = () => {
-    const a = parseNum(ctx.amount), ok = a > 0 && a <= 5000;
+    const a = gramsOf(), ok = a > 0 && a <= 5000;
     let c = null;
     if (ok) c = f ? calc(f, ctx.state, a) : Object.fromEntries(Object.entries(log.snapshot).map(([k, v]) => [k, v == null ? null : v * a / log.amount]));
     $('[data-pv]', ctx.el).innerHTML = pvHTML(c);
+    const eq = $('[data-eq]', ctx.el);
+    if (eq) eq.textContent = ctx.mode === 'pc' && ok ? '＝ ' + fmtQty(a) + ' g' : '';
     $('[data-ok]', ctx.el).disabled = !ok;
   };
   const draw = () => {
+    const seg = pc ? `<div class="seg"><button data-act="pmode" data-m="g" class="${ctx.mode === 'g' ? 'on' : ''}">重量（g）</button><button data-act="pmode" data-m="pc" class="${ctx.mode === 'pc' ? 'on' : ''}">${esc(pc.name)}（每${esc(pc.name)} ${fmtQty(pc.g)} g）</button></div>` : '';
     ctx.el.innerHTML = `<div class="hd"><button class="l" data-act="close">取消</button><h2>編輯記錄</h2><span class="r"></span></div>
       <div class="bd"><div class="card"><h2 style="margin-bottom:2px">${esc(log.foodName)}</h2>
         <div class="muted small">${f ? per100Line(f, ctx.state) : '這個食物已不在資料庫，只能調整重量（依原營養比例換算）'}</div></div>
       <div class="card">${f && f.states.length > 1 ? `<div class="field"><label>狀態</label><div class="chips">${stateChips(f, ctx.state)}</div></div>` : ''}
         <div class="field"><label>餐別</label><div class="chips">${MEALS.map(m => `<button class="chip ${m.k === ctx.meal ? 'on' : ''}" data-act="meal" data-k="${m.k}">${m.n}</button>`).join('')}</div></div>
-        <label class="small muted" style="display:block;margin-bottom:4px">實際重量（${log.unit}）</label>
-        <input class="input amt" data-in="amt" inputmode="decimal" value="${esc(ctx.amount)}" autocomplete="off"></div>
+        ${seg}
+        <label class="small muted" style="display:block;margin-bottom:4px">${ctx.mode === 'pc' ? '數量（' + esc(pc.name) + '）' : '實際重量（' + log.unit + '）'}</label>
+        <input class="input amt" data-in="amt" inputmode="decimal" value="${esc(ctx.amount)}" autocomplete="off">
+        <div class="muted small center" data-eq style="margin-top:6px"></div></div>
       <div class="card"><div data-pv></div><div class="muted small" style="margin-top:8px">儲存時會用現在的食物資料重新計算這一筆。</div></div>
       <button class="btn danger block" data-act="del">刪除這一筆</button></div>
       <div class="ft"><button class="btn block" data-act="ok" data-ok>儲存</button></div>`;
@@ -938,15 +1011,22 @@ function openEditLog(id) {
   ctx.ins.amt = el => { ctx.amount = el.value; upd(); };
   ctx.acts.st = el => { ctx.state = el.dataset.s; draw(); };
   ctx.acts.meal = el => { ctx.meal = el.dataset.k; draw(); };
+  ctx.acts.pmode = el => {
+    const m = el.dataset.m; if (!pc || m === ctx.mode) return;
+    const a0 = parseNum(ctx.amount);
+    if (a0 > 0) ctx.amount = String(m === 'pc' ? rnd(a0 / pc.g, 2) : rnd(a0 * pc.g, 1));
+    ctx.mode = m; draw();
+  };
   ctx.acts.ok = async () => {
-    const a = parseNum(ctx.amount); if (!(a > 0)) return;
+    const a = gramsOf(); if (!(a > 0)) return;
     if (f) { log.snapshot = calc(f, ctx.state, a); log.state = stateOf(f, ctx.state).state; log.foodName = f.name; log.category = f.category; }
     else { const r = a / log.amount; Object.keys(log.snapshot).forEach(k => { if (log.snapshot[k] != null) log.snapshot[k] = clean(log.snapshot[k] * r); }); }
     log.amount = a; log.meal = ctx.meal;
+    if (ctx.mode === 'pc' && pc) log.pieces = parseNum(ctx.amount); else delete log.pieces;
     await saveLogs([log]); closeSheet(ctx); toast('已更新');
   };
   ctx.acts.del = async () => {
-    if (await ask('刪除這一筆？', log.foodName + ' ' + log.amount + log.unit, '刪除', true)) { await removeLog(log.id); closeSheet(ctx); toast('已刪除'); }
+    if (await ask('刪除這一筆？', log.foodName + ' ' + amtTxt(log), '刪除', true)) { await removeLog(log.id); closeSheet(ctx); toast('已刪除'); }
   };
   draw();
 }
@@ -1280,6 +1360,7 @@ function openFoodEditor(id, onSaved) {
   const src = id ? foodById(id) : null;
   const f = src ? JSON.parse(JSON.stringify(src)) : { id: uid('f_'), name: '', category: 'uncat', basis: 'g', states: [{ state: 'raw' }], sourceTag: 'package', note: '', isCustom: true, isActive: true, createdAt: Date.now() };
   const ctx = {};
+  ctx.pcg = f.piece ? String(f.piece.g) : '';
   ctx.v = f.states.map(s => ({ kcal: s.kcal == null ? '' : s.kcal, protein: s.protein == null ? '' : s.protein, carb: s.carb == null ? '' : s.carb, fat: s.fat == null ? '' : s.fat, fiber: s.fiber == null ? '' : s.fiber }));
   openSheet(ctx, '');
   const nf = (i, k, label, req) => `<div><label class="small muted" style="display:block;margin-bottom:2px">${label}${req ? ' *' : '（選填）'}</label><input class="input" inputmode="decimal" data-in="fv" data-i="${i}" data-k="${k}" value="${esc(ctx.v[i][k])}" placeholder="${req ? '必填' : '標示沒寫就留空'}"></div>`;
@@ -1294,12 +1375,14 @@ function openFoodEditor(id, onSaved) {
       <div class="grid2">${nf(i, 'kcal', '熱量 kcal', 1)}${nf(i, 'protein', '蛋白質 g', 1)}${nf(i, 'carb', '碳水 g', 1)}${nf(i, 'fat', '脂肪 g', 1)}</div><div style="margin-top:10px">${nf(i, 'fiber', '纖維 g', 0)}</div></div>`).join('')}
     ${f.states.length < 2 ? '<button class="btn ghost block" style="margin-bottom:12px" data-act="addst">＋ 同一食物再加一種狀態（例如生／熟都有資料）</button>' : ''}
     <div class="card"><div class="field"><label>資料來源</label><div class="chips">${Object.entries(SRC_NAME).map(([k, n]) => `<button class="chip ${f.sourceTag === k ? 'on' : ''}" data-act="src" data-k="${k}">${n}</button>`).join('')}</div></div>
+      <div class="field"><label>每顆重量 g（選填；填了就能用「顆」輸入，例如雞蛋）</label><input class="input" inputmode="decimal" data-in="pcg" value="${esc(ctx.pcg)}" placeholder="沒有就留空"></div>
       <div class="field" style="margin:0"><label>備註</label><input class="input" data-in="note" value="${esc(f.note)}" placeholder="例如：請秤生重"></div></div>
     ${src ? `<div class="grid2"><button class="btn sec" data-act="tog">${f.isActive === false ? '重新啟用' : '停用（不出現在選單）'}</button>${f.isCustom ? '<button class="btn danger" data-act="del">刪除</button>' : '<span></span>'}</div>` : ''}
     <div class="muted small" style="margin-top:10px">改食物資料不會動到已記錄的飲食，歷史記錄保留當時的數字。</div></div>`;
   };
   ctx.ins.name = el => { f.name = el.value; };
   ctx.ins.note = el => { f.note = el.value; };
+  ctx.ins.pcg = el => { ctx.pcg = el.value; };
   ctx.ins.fv = el => { ctx.v[+el.dataset.i][el.dataset.k] = el.value; };
   ctx.acts.cat = el => { f.category = el.dataset.k; draw(); };
   ctx.acts.basis = el => { f.basis = el.dataset.k; draw(); };
@@ -1326,6 +1409,9 @@ function openFoodEditor(id, onSaved) {
       if (o.fiber != null && !(o.fiber >= 0)) return toast('纖維請填數字或留空');
       states.push(o);
     }
+    const pg = String(ctx.pcg).trim();
+    if (pg === '') delete f.piece;
+    else { const g = parseNum(pg); if (!(g > 0 && g <= 5000)) return toast('每顆重量請填 0 以上的數字，或留空'); f.piece = { name: '顆', g }; }
     f.name = name; f.states = states;
     await saveFood(f); closeSheet(ctx); if (onSaved) onSaved(); toast('已儲存「' + name + '」');
   };

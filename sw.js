@@ -1,5 +1,5 @@
 /* JingEat service worker：App Shell 快取，離線可開啟 */
-const VERSION = 'jingeat-v1.0.0';
+const VERSION = 'jingeat-v1.2.0';
 const SHELL = [
   './',
   './index.html',
